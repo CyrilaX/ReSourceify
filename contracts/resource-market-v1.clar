@@ -12,6 +12,7 @@
 (define-constant ERR-SELLER-CANNOT-BE-BUYER (err u104))
 (define-constant ERR-INVALID-QUANTITY (err u105))
 (define-constant ERR-INVALID-PRICE (err u106))
+(define-constant ERR-INVALID-STRING (err u107))
 (define-constant ERR-CONTRACT-PAUSED (err u503))
 
 ;;; --- Data Variables and Maps ---
@@ -44,6 +45,14 @@
     (and (> quantity-kg u0) (> price-ustx-per-kg u0))
 )
 
+;; Validate string parameters are not empty
+(define-private (validate-string-params (material-type (string-ascii 40)) (description-url (string-ascii 256)))
+    (and 
+        (> (len material-type) u0)
+        (> (len description-url) u0)
+    )
+)
+
 ;;; --- Contract Admin Functions ---
 
 ;; Toggle contract pause state (emergency function)
@@ -62,11 +71,14 @@
     (begin
         (asserts! (not (var-get contract-paused)) ERR-CONTRACT-PAUSED)
         (asserts! (validate-listing-params quantity-kg price-ustx-per-kg) ERR-INVALID-QUANTITY)
-        (let ((new-listing-id (+ (var-get listing-id-counter) u1)))
+        (asserts! (validate-string-params material-type description-url) ERR-INVALID-STRING)
+        (let ((new-listing-id (+ (var-get listing-id-counter) u1))
+              (validated-material-type material-type)
+              (validated-description-url description-url))
             (map-set listings new-listing-id {
                 seller: tx-sender,
-                material-type: material-type,
-                description-url: description-url,
+                material-type: validated-material-type,
+                description-url: validated-description-url,
                 quantity-kg: quantity-kg,
                 price-ustx-per-kg: price-ustx-per-kg,
                 is-active: true
@@ -76,7 +88,7 @@
                 type: "listing_created",
                 listing-id: new-listing-id,
                 seller: tx-sender,
-                material: material-type
+                material: validated-material-type
             })
             (ok new-listing-id)
         )
